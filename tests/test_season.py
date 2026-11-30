@@ -108,3 +108,17 @@ def test_season_rollover():
     assert current_season_start(date(2026, 6, 30)) == 2025
     assert current_season_start(date(2026, 7, 1)) == 2026
     assert provider_season(2026) == "2026-2027"
+
+
+def test_results_freshness_distinguishes_fetch_time_from_included_match():
+    from datetime import datetime, timezone
+
+    info = season.build_meta(
+        [], 2026, "E2",
+        matches=[{"date": "2026-11-21"}, {"date": "bad"}, {"date": "2026-11-14"}],
+        fetched_at=datetime(2026, 11, 30, 6, tzinfo=timezone.utc),
+    )
+    assert info["latest_wimbledon_result_date"] == "2026-11-21"
+    assert info["results_fetched_at_utc"] == "2026-11-30T06:00:00+00:00"
+    assert "latest Wimbledon result included: 2026-11-21" in season.results_freshness(info)
+    assert "freshness metadata unavailable" in season.results_freshness({"season": 2025})

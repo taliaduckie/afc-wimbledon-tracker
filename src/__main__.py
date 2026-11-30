@@ -20,6 +20,7 @@ Usage:
 """
 
 import argparse
+from datetime import datetime, timezone
 from src.season import DEFAULT_LEAGUE, current_season_start
 import sys
 
@@ -69,7 +70,7 @@ def _live_dataset(season: int, league: str):
     matches = [m for m in (summarize(r) for r in rows) if m is not None]
     matches.sort(key=lambda m: m["date"])
     standings = build_standings(rows)
-    return matches, standings, build_meta(standings, season, league)
+    return matches, standings, build_meta(standings, season, league, matches=matches, fetched_at=datetime.now(timezone.utc))
 
 
 def main():
@@ -83,7 +84,7 @@ def main():
     if args.action == "fetch":
         import json
         from src.fetch_results import fetch_season_csv, summarize, build_standings, DATA_DIR, DATA_PATH, STANDINGS_PATH
-        from src.season import build_meta, save_meta
+        from src.season import build_meta, results_freshness, save_meta
         rows = fetch_season_csv(args.season, args.league)
         matches = [summarize(r) for r in rows]
         matches = [m for m in matches if m is not None]
@@ -96,14 +97,15 @@ def main():
         with open(STANDINGS_PATH, "w") as f:
             json.dump(standings, f, indent=2)
         print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
-        meta = build_meta(standings, args.season, args.league)
+        meta = build_meta(standings, args.season, args.league, matches=matches, fetched_at=datetime.now(timezone.utc))
         save_meta(meta)
+        print(results_freshness(meta))
         state = "complete" if meta["complete"] else "in progress"
         print(f"Season: {meta['league_name']} {meta['season_label']} ({state})")
 
     elif args.action == "table":
         from src.league_table import build_table, display, form_string, load_results
-        from src.season import load_meta, takeaway
+        from src.season import load_meta, results_freshness, takeaway
         if args.season is not None or args.league is not None:
             results, standings, meta = _live_dataset(args.season or current_season_start(), args.league or DEFAULT_LEAGUE)
         else:
@@ -112,6 +114,8 @@ def main():
         if not results:
             print("No results found. Run 'python -m src fetch' first.")
             sys.exit(1)
+        if meta:
+            print(results_freshness(meta))
         subset = results[-args.last:] if args.last else results
         label = f" ({meta['season_label']})" if meta and not args.last else ""
         title = f"AFC Wimbledon — Last {args.last} Matches" if args.last else f"AFC Wimbledon — Season Summary{label}"
@@ -141,11 +145,13 @@ def main():
 
     elif args.action == "standings":
         from src.standings import load_standings, display
-        from src.season import load_meta, takeaway
+        from src.season import load_meta, results_freshness, takeaway
         if args.season is not None or args.league is not None:
             _, standings, meta = _live_dataset(args.season or current_season_start(), args.league or DEFAULT_LEAGUE)
         else:
             standings, meta = load_standings(), load_meta()
+        if meta:
+            print(results_freshness(meta))
         display(standings, top=args.top, meta=meta)
         line = takeaway(standings, meta)
         if line:

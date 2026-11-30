@@ -32,7 +32,7 @@ python -m src players --fetch                  # refresh squad, record any moves
 python -m src players --transfers              # transfer window movement log
 ```
 
-The tracker rolls into a new season on July 1. The configured default division is League One; update that setting if the club changes division. The dashboard flags earlier-season caches.
+The tracker rolls into a new season on July 1. The configured default division is League One; update that setting if the club changes division. The dashboard flags earlier-season caches. Fresh fetches show both the retrieval time and the most recent Wimbledon match included by Football-Data; a recent fetch does not mean the results feed is up to date.
 
 The `table`, `standings`, and `opponents` commands read the cached season by
 default; pass `--season`/`--league` to pull a different one live. `table` and

@@ -6,7 +6,7 @@ Single source of truth for league names and the League One zones
 """
 
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 TEAM = "AFC Wimbledon"
@@ -54,13 +54,20 @@ def _ordinal(n: int) -> str:
     return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }"
 
 
-def build_meta(standings: list[dict], season: int, league: str) -> dict:
+def build_meta(
+    standings: list[dict],
+    season: int,
+    league: str,
+    *,
+    matches: list[dict] | None = None,
+    fetched_at: datetime | None = None,
+) -> dict:
     """Summarise the dataset: season, league, whether it's complete"""
     n_teams = len(standings)
     expected_games = (n_teams - 1) * 2 if n_teams else 0
     wimbledon = next((r for r in standings if TEAM in r.get("team", "")), None)
     games = wimbledon["P"] if wimbledon else 0
-    return {
+    meta = {
         "season": season,
         "season_label": season_label(season),
         "league": league,
@@ -70,6 +77,32 @@ def build_meta(standings: list[dict], season: int, league: str) -> dict:
         "expected_games": expected_games,
         "complete": bool(expected_games) and games >= expected_games,
     }
+
+    if fetched_at is not None:
+        meta["results_fetched_at_utc"] = fetched_at.astimezone(timezone.utc).isoformat(timespec="seconds")
+    if matches is not None:
+        dates = []
+        for match in matches:
+            try:
+                dates.append(date.fromisoformat(match.get("date", "")))
+            except (TypeError, ValueError):
+                continue
+        if dates:
+            meta["latest_wimbledon_result_date"] = max(dates).isoformat()
+    return meta
+
+
+def results_freshness(meta: dict | None) -> str:
+    if not meta:
+        return ""
+    fetched = meta.get("results_fetched_at_utc")
+    latest = meta.get("latest_wimbledon_result_date")
+    if not fetched or not latest:
+        return "Results feed: freshness metadata unavailable for this snapshot."
+    return (
+        f"Football-Data fetched {fetched}; latest Wimbledon result included: {latest}. "
+        "The provider can lag the club’s results."
+    )
 
 
 def load_meta() -> dict | None:

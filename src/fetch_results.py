@@ -10,15 +10,15 @@ League codes: E0=PL, E1=Championship, E2=League One, E3=League Two
 import csv
 import io
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
 
 if __package__:
-    from .season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, current_season_start
+    from .season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness, save_meta
 else:  # Keep direct script entry points working.
-    from season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, current_season_start
+    from season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness, save_meta
 
 TEAM = "AFC Wimbledon"
 LEAGUE = DEFAULT_LEAGUE
@@ -170,3 +170,6 @@ if __name__ == "__main__":
     with open(STANDINGS_PATH, "w") as f:
         json.dump(standings, f, indent=2)
     print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
+    meta = build_meta(standings, args.season, args.league, matches=matches, fetched_at=datetime.now(timezone.utc))
+    save_meta(meta)
+    print(results_freshness(meta))

@@ -27,9 +27,9 @@ python -m src fixtures                         # upcoming fixtures
 python -m src fixtures --next 3                # next N fixtures
 python -m src standings                        # full league table
 python -m src standings --top 6                # top N teams
-python -m src players                          # current squad
-python -m src players --fetch                  # refresh squad, record any moves
-python -m src players --transfers              # transfer window movement log
+python -m src players                          # latest partial roster snapshot
+python -m src players --fetch                  # refresh roster; record unconfirmed feed changes
+python -m src players --transfers              # unconfirmed roster feed log
 ```
 
 The tracker rolls into a new season on July 1. The configured default division is League One; update that setting if the club changes division. The dashboard flags earlier-season caches. Fresh fetches show both the retrieval time and the most recent Wimbledon match included by Football-Data; a recent fetch does not mean the results feed is up to date.
@@ -55,7 +55,7 @@ pytest tests/
 
 - **Match results**: [football-data.co.uk](https://www.football-data.co.uk/) — free CSV downloads, no key required
 - **Upcoming fixtures**: [TheSportsDB](https://www.thesportsdb.com/) — free JSON API, no key required
-- **Squad & transfers**: [TheSportsDB](https://www.thesportsdb.com/) roster — moves are detected by diffing each squad fetch against the last snapshot (free tier caps the roster at ~10 players)
+- **Roster feed**: [TheSportsDB](https://www.thesportsdb.com/) free tier provides a partial roster (about 10 players). Players appearing or disappearing from the feed are not confirmed transfers, even when the roster size is unchanged. Empty or malformed responses leave the last good snapshot and log intact. Confirm actual moves with a dated club announcement.
 
 ## Project Structure
 ```
@@ -69,13 +69,13 @@ afc-wimbledon-tracker/
 │   ├── fixtures.py           # upcoming fixtures from TheSportsDB
 │   ├── standings.py          # full league table with zones
 │   ├── season.py             # season/league metadata + takeaway
-│   └── squad.py              # squad snapshot and transfer-move tracking
+│   └── squad.py              # partial roster snapshot and feed observations
 ├── data/
 │   ├── results.json          # fetched match results
 │   ├── standings.json        # full league table
 │   ├── meta.json             # season/league + complete flag
-│   ├── squad.json            # latest squad snapshot
-│   └── transfers.json        # detected transfer-window moves
+│   ├── squad.json            # last usable partial roster snapshot
+│   └── transfers.json        # unconfirmed feed observations (historical filename)
 ├── notebooks/
 │   └── form_analysis.ipynb   # form, GD, and home/away charts
 └── tests/

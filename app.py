@@ -308,27 +308,30 @@ with left:
             transfers = json.load(f)
 
     if squad or transfers:
-        st.header("Squad & Transfers")
+        st.header("Squad Feed")
 
         if transfers:
-            st.subheader("Transfer Window Moves")
-            for m in reversed(transfers):
-                is_in = m.get("type") == "in"
-                color = "#28a745" if is_in else "#dc3545"
-                label = "IN &#9650;" if is_in else "OUT &#9660;"
-                st.markdown(
-                    f'<div class="match-card" style="border-left-color: {color};">'
-                    f'<div class="date">{m.get("date", "")}</div>'
-                    f'<div class="teams">'
-                    f'<span class="result-badge" style="background:{color};">{label}</span>'
-                    f'&nbsp;<strong>{m.get("name", "")}</strong>'
-                    f'&nbsp;<span style="color:#888;">{m.get("position", "")}</span>'
-                    f'</div></div>',
-                    unsafe_allow_html=True,
-                )
+            st.subheader("Unconfirmed Roster Feed Changes")
+            st.caption(
+                "These entries show changes in TheSportsDB's partial roster, "
+                "not confirmed signings or departures."
+            )
+            observations = [
+                {
+                    "Observed on": entry.get("date", ""),
+                    "Provider observation": (
+                        "Appeared in feed" if entry.get("type") == "in" else "No longer listed"
+                    ),
+                    "Player": entry.get("name", ""),
+                    "Position": entry.get("position", ""),
+                }
+                for entry in reversed(transfers)
+                if entry.get("type") in {"in", "out"}
+            ]
+            st.dataframe(observations, use_container_width=True, hide_index=True)
 
         if squad:
-            st.subheader(f"Current Squad ({len(squad)})")
+            st.subheader(f"Latest Roster Snapshot ({len(squad)} reported)")
             sq_df = pd.DataFrame(squad)
             for col in ["number", "name", "position", "nationality"]:
                 if col not in sq_df.columns:

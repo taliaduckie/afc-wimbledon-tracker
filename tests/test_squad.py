@@ -140,3 +140,22 @@ def test_timeout_is_reported_without_announcing_a_refresh(monkeypatch, capsys):
     output = capsys.readouterr()
     assert not output.out
     assert "Saved roster and log were not changed." in " ".join(output.err.split())
+
+
+def test_same_size_feed_swap_is_unconfirmed_in_cli(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(squad, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(squad, "SQUAD_PATH", tmp_path / "squad.json")
+    monkeypatch.setattr(squad, "TRANSFERS_PATH", tmp_path / "transfers.json")
+    monkeypatch.setattr(squad, "fetch_squad", Mock(side_effect=[
+        [_p("1", "A"), _p("2", "B")],
+        [_p("1", "A"), _p("3", "C")],
+    ]))
+    squad.fetch_and_record(date="2026-01-01")
+    assert squad.refresh_and_display() == 0
+    output = capsys.readouterr().out
+    assert "Unconfirmed changes in this roster refresh" in output
+    assert "Appeared in feed" in output
+    assert "No longer listed" in output
+    assert "Feed changes are not confirmed transfers." in output
+    squad.display_transfers(squad.load_transfers())
+    assert "Unconfirmed roster feed changes" in capsys.readouterr().out

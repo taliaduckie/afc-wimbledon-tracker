@@ -77,7 +77,7 @@ def fetch_squad() -> list[dict]:
     return players
 
 def diff_squads(old: list[dict], new: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Compare snapshots by player id -> (arrivals, departures)"""
+    """Compare IDs for additions to and removals from the provider feed."""
     old_ids = {p["id"] for p in old}
     new_ids = {p["id"] for p in new}
     arrivals = [p for p in new if p["id"] not in old_ids]
@@ -86,7 +86,7 @@ def diff_squads(old: list[dict], new: list[dict]) -> tuple[list[dict], list[dict
 
 
 def build_moves(arrivals: list[dict], departures: list[dict], date: str) -> list[dict]:
-    """Turn arrivals/departures into dated transfer-log events"""
+    """Record dated feed observations in the historical log format."""
     moves = []
     for p in arrivals:
         moves.append({"date": date, "type": "in", "name": p["name"], "position": p["position"]})
@@ -142,7 +142,7 @@ def display_squad(players: list[dict]):
         console.print("[dim]No squad data.[/dim]")
         return
 
-    table = Table(title=f"{TEAM} Squad ({len(players)})", title_style="bold cyan")
+    table = Table(title=f"{TEAM} roster snapshot ({len(players)} reported)", title_style="bold cyan")
     table.add_column("No", justify="right")
     table.add_column("Player")
     table.add_column("Position")
@@ -157,27 +157,29 @@ def display_squad(players: list[dict]):
     for p in sorted(players, key=lambda p: (_num(p), p["name"])):
         table.add_row(p["number"] or "—", p["name"], p["position"], p["nationality"])
     console.print(table)
+    console.print("TheSportsDB free-tier roster may be partial.", style="dim")
 
 
-def display_transfers(moves: list[dict], title: str = "Transfer Window Moves"):
+def display_transfers(moves: list[dict], title: str = "Unconfirmed roster feed changes"):
     console = Console()
     if not moves:
-        console.print("[dim]No moves recorded.[/dim]")
+        console.print("[dim]No roster feed changes recorded.[/dim]")
         return
 
     table = Table(title=title, title_style="bold cyan")
     table.add_column("Date")
-    table.add_column("Move", justify="center")
+    table.add_column("Provider observation")
     table.add_column("Player")
     table.add_column("Position")
 
     for m in moves:
         if m["type"] == "in":
-            badge = "[green]IN ▲[/green]"
+            badge = "[green]Appeared in feed[/green]"
         else:
-            badge = "[red]OUT ▼[/red]"
+            badge = "[red]No longer listed[/red]"
         table.add_row(m["date"], badge, m["name"], m["position"])
     console.print(table)
+    console.print("Feed changes are not confirmed transfers.", style="dim")
 
 
 def refresh_and_display() -> int:
@@ -188,14 +190,14 @@ def refresh_and_display() -> int:
         Console(stderr=True).print(f"{exc} Saved roster and log were not changed.")
         return 1
     display_squad(players)
-    display_transfers(moves, title="Possible moves inferred from this snapshot")
+    display_transfers(moves, title="Unconfirmed changes in this roster refresh")
     return 0
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fetch", action="store_true", help="Fetch latest squad and record any moves")
-    parser.add_argument("--transfers", action="store_true", help="Show the transfer movement log")
+    parser.add_argument("--fetch", action="store_true", help="Fetch roster and record any unconfirmed feed changes")
+    parser.add_argument("--transfers", action="store_true", help="Show the unconfirmed roster feed log")
     args = parser.parse_args()
 
     if args.transfers:

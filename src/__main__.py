@@ -55,9 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     standings.add_argument("--season", type=int, help="View another season live (default: cached)")
     standings.add_argument("--league", help="League code for --season (default: E2)")
 
-    players = sub.add_parser("players", help="Squad and transfer window moves")
-    players.add_argument("--fetch", action="store_true", help="Fetch latest squad and record any moves")
-    players.add_argument("--transfers", action="store_true", help="Show the transfer movement log")
+    players = sub.add_parser("players", help="Roster snapshot and unconfirmed feed changes")
+    players.add_argument("--fetch", action="store_true", help="Fetch roster and record any unconfirmed feed changes")
+    players.add_argument("--transfers", action="store_true", help="Show the unconfirmed roster feed log")
 
     return parser
 

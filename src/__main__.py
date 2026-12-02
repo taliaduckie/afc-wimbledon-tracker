@@ -159,13 +159,11 @@ def main():
             Console().print(f"[bold]{line}[/bold]")
 
     elif args.action == "players":
-        from src.squad import display_squad, display_transfers, fetch_and_record, load_squad, load_transfers
+        from src.squad import display_squad, display_transfers, load_squad, load_transfers, refresh_and_display
         if args.transfers:
             display_transfers(load_transfers())
         elif args.fetch:
-            squad, moves = fetch_and_record()
-            display_squad(squad)
-            display_transfers(moves, title="Possible moves inferred from this snapshot")
+            sys.exit(refresh_and_display())
         else:
             squad = load_squad()
             if not squad:

@@ -2,9 +2,8 @@
 squad.py
 Track the AFC Wimbledon squad and detect transfer-window moves
 
-No API key needed (TheSportsDB free tier — note it caps the roster at
-~10 players). Moves are found by diffing the latest roster against the
-last saved snapshot: a player who drops out is an OUT, a new one is an IN
+TheSportsDB free tier provides a partial snapshot. Reject unusable
+responses before comparing them with the last good snapshot.
 """
 
 import argparse
@@ -41,14 +40,41 @@ def parse_player(raw: dict) -> dict:
     }
 
 
-def fetch_squad() -> list[dict]:
-    """Fetch the current roster from TheSportsDB"""
-    url = f"{BASE_URL}/lookup_all_players.php?id={TEAM_ID}"
-    resp = requests.get(url, timeout=REQUEST_TIMEOUT)
-    resp.raise_for_status()
-    players = resp.json().get("player") or []
-    return [parse_player(p) for p in players]
+class SquadFeedError(Exception):
+    """A roster refresh could not establish a usable snapshot."""
 
+
+def fetch_squad() -> list[dict]:
+    """Fetch a nonempty partial roster with unique player IDs."""
+    url = f"{BASE_URL}/lookup_all_players.php?id={TEAM_ID}"
+    try:
+        response = requests.get(url, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise SquadFeedError("Could not fetch a valid roster from TheSportsDB.") from exc
+
+    records = payload.get("player") if isinstance(payload, dict) else None
+    if not isinstance(records, list) or not records:
+        raise SquadFeedError("TheSportsDB returned no usable roster.")
+
+    players = []
+    ids = set()
+    for record in records:
+        if not isinstance(record, dict):
+            raise SquadFeedError("TheSportsDB returned a malformed player record.")
+        player = parse_player(record)
+        player_id, name = player["id"], player["name"]
+        if not isinstance(player_id, str) or not player_id.strip():
+            raise SquadFeedError("TheSportsDB returned a player without an ID.")
+        if not isinstance(name, str) or not name.strip():
+            raise SquadFeedError("TheSportsDB returned a player without a name.")
+        player["id"], player["name"] = player_id.strip(), name.strip()
+        if player["id"] in ids:
+            raise SquadFeedError("TheSportsDB returned duplicate player IDs.")
+        ids.add(player["id"])
+        players.append(player)
+    return players
 
 def diff_squads(old: list[dict], new: list[dict]) -> tuple[list[dict], list[dict]]:
     """Compare snapshots by player id -> (arrivals, departures)"""
@@ -92,15 +118,14 @@ def _save(path: Path, data) -> None:
 def fetch_and_record(date: str | None = None) -> tuple[list[dict], list[dict]]:
     """Fetch latest squad, diff vs snapshot, append moves -> (squad, new_moves)
 
-    The first ever fetch just sets a baseline — no prior snapshot means we
-    can't tell arrivals from the existing squad, so nothing is recorded
+    A missing or legacy empty snapshot is not a comparison baseline.
+    An unusable fetch raises SquadFeedError before either file is changed.
     """
     date = date or datetime.now().strftime("%Y-%m-%d")
     new = fetch_squad()
-    had_snapshot = SQUAD_PATH.exists()
     old = load_squad()
     moves = []
-    if had_snapshot:
+    if old:
         arrivals, departures = diff_squads(old, new)
         moves = build_moves(arrivals, departures, date)
         if moves:
@@ -155,6 +180,18 @@ def display_transfers(moves: list[dict], title: str = "Transfer Window Moves"):
     console.print(table)
 
 
+def refresh_and_display() -> int:
+    """Report a refresh failure without presenting stale data as freshly fetched."""
+    try:
+        players, moves = fetch_and_record()
+    except SquadFeedError as exc:
+        Console(stderr=True).print(f"{exc} Saved roster and log were not changed.")
+        return 1
+    display_squad(players)
+    display_transfers(moves, title="Possible moves inferred from this snapshot")
+    return 0
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--fetch", action="store_true", help="Fetch latest squad and record any moves")
@@ -164,8 +201,6 @@ if __name__ == "__main__":
     if args.transfers:
         display_transfers(load_transfers())
     elif args.fetch:
-        squad, moves = fetch_and_record()
-        display_squad(squad)
-        display_transfers(moves, title="Possible moves inferred from this snapshot")
+        raise SystemExit(refresh_and_display())
     else:
         display_squad(load_squad())

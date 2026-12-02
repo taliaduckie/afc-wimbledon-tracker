@@ -2,6 +2,9 @@
 
 import sys
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
@@ -82,3 +85,58 @@ def test_subsequent_fetch_records_moves(tmp_path, monkeypatch):
     assert ("in", "C") in kinds
     assert ("out", "B") in kinds
     assert squad.load_transfers()  # persisted to the log
+
+
+def _record(pid, name="Player"):
+    return {"idPlayer": pid, "strPlayer": name}
+
+
+@pytest.mark.parametrize("bad_payload", [
+    None, [], {}, {"player": None}, {"player": []}, {"player": "not a list"},
+    {"player": [_record("1"), None]},
+    {"player": [_record("1"), _record("")]},
+    {"player": [_record("1"), _record(" 1 ")]},
+    {"player": [_record("1"), _record("2", " ")]},
+])
+def test_bad_feed_and_recovery_preserve_the_last_good_snapshot(tmp_path, monkeypatch, bad_payload):
+    monkeypatch.setattr(squad, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(squad, "SQUAD_PATH", tmp_path / "squad.json")
+    monkeypatch.setattr(squad, "TRANSFERS_PATH", tmp_path / "transfers.json")
+    valid = {"player": [_record("1"), _record("2")]}
+    response = Mock()
+    response.json.side_effect = [valid, bad_payload, valid]
+    monkeypatch.setattr(squad.requests, "get", lambda *args, **kwargs: response)
+    squad.fetch_and_record()
+    original = squad.SQUAD_PATH.read_bytes()
+    squad.TRANSFERS_PATH.write_text("[]\n")
+    log = squad.TRANSFERS_PATH.read_bytes()
+
+    with pytest.raises(squad.SquadFeedError):
+        squad.fetch_and_record()
+    assert squad.SQUAD_PATH.read_bytes() == original
+    assert squad.TRANSFERS_PATH.read_bytes() == log
+    _, moves = squad.fetch_and_record()
+    assert moves == []
+    assert squad.TRANSFERS_PATH.read_bytes() == log
+
+
+def test_legacy_empty_snapshot_is_a_baseline_not_an_arrival(tmp_path, monkeypatch):
+    monkeypatch.setattr(squad, "SQUAD_PATH", tmp_path / "squad.json")
+    monkeypatch.setattr(squad, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(squad, "TRANSFERS_PATH", tmp_path / "transfers.json")
+    squad.SQUAD_PATH.write_text("[]")
+    monkeypatch.setattr(squad, "fetch_squad", lambda: [_p("1", "Player")])
+    _, moves = squad.fetch_and_record()
+    assert moves == []
+    assert not squad.TRANSFERS_PATH.exists()
+
+
+def test_timeout_is_reported_without_announcing_a_refresh(monkeypatch, capsys):
+    def fail(*args, **kwargs):
+        raise squad.requests.Timeout
+    monkeypatch.setattr(squad.requests, "get", fail)
+
+    assert squad.refresh_and_display() == 1
+    output = capsys.readouterr()
+    assert not output.out
+    assert "Saved roster and log were not changed." in " ".join(output.err.split())

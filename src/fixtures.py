@@ -12,7 +12,7 @@ Usage:
 
 import argparse
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 import requests
 
@@ -45,28 +45,30 @@ def _last_round() -> int:
     return 1
 
 
-def _fetch_round(round_num: int) -> list[dict]:
+def _fetch_round(round_num: int, *, strict: bool = False) -> list[dict]:
     """Fetch events for a single round, returning [] on error."""
     url = f"{BASE_URL}/eventsround.php?id={LEAGUE_ID}&r={round_num}&s={provider_season(current_season_start())}"
     resp = requests.get(url, timeout=REQUEST_TIMEOUT)
-    if resp.status_code != 200 or not resp.text.strip():
-        return []
     try:
+        if resp.status_code != 200 or not resp.text.strip():
+            raise requests.RequestException(f"Missing fixture response for round {round_num}")
         return resp.json().get("events") or []
-    except requests.exceptions.JSONDecodeError:
+    except requests.RequestException:
+        if strict:
+            raise
         return []
 
 
-def fetch_upcoming(limit: int | None = None) -> list[dict]:
+def fetch_upcoming(limit: int | None = None, *, strict: bool = False) -> list[dict]:
     today = datetime.now().strftime("%Y-%m-%d")
     start = _last_round()
     matches = []
 
     for r in range(start, TOTAL_ROUNDS + 1):
-        events = _fetch_round(r)
+        events = _fetch_round(r, strict=True) if strict else _fetch_round(r)
         for e in events:
             if TEAM in (e.get("strHomeTeam", ""), e.get("strAwayTeam", "")):
-                if e.get("dateEvent", "") >= today and e.get("intHomeScore") is None:
+                if (e.get("dateEvent") or "") >= today and e.get("intHomeScore") is None:
                     matches.append(e)
         if limit and len(matches) >= limit:
             matches = matches[:limit]
@@ -93,7 +95,7 @@ def display(matches: list[dict]):
 
     for m in matches:
         date_str = m.get("dateEvent", "")
-        time_str = m.get("strTime", "")[:5] or "TBD"
+        time_str = (m.get("strTime") or "")[:5] or "TBD"
         home = m.get("strHomeTeam", "")
         away = m.get("strAwayTeam", "")
         venue = m.get("strVenue", "")
@@ -119,10 +121,25 @@ def display(matches: list[dict]):
     console.print(table)
 
 
+def show_upcoming(limit: int | None = None) -> None:
+    """Report fixture retrieval separately from the dates in the feed."""
+    console = Console()
+    try:
+        matches = fetch_upcoming(limit=limit, strict=True)
+    except requests.RequestException:
+        console.print("Fixture feed unavailable; no current fixture dates verified.")
+        return
+
+    fetched_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    console.print(f"TheSportsDB fixture fetch completed (UTC): {fetched_at}")
+    if matches:
+        console.print(f"Latest scheduled date shown: {matches[-1]['dateEvent']}")
+    display(matches)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--next", type=int, dest="limit", help="Show only the next N fixtures")
     args = parser.parse_args()
 
-    matches = fetch_upcoming(limit=args.limit)
-    display(matches)
+    show_upcoming(limit=args.limit)

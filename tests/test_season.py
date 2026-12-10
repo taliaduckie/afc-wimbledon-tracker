@@ -122,3 +122,12 @@ def test_results_freshness_distinguishes_fetch_time_from_included_match():
     assert info["results_fetched_at_utc"] == "2026-11-30T06:00:00+00:00"
     assert "latest Wimbledon result included: 2026-11-21" in season.results_freshness(info)
     assert "freshness metadata unavailable" in season.results_freshness({"season": 2025})
+
+
+def test_results_freshness_keeps_available_dates():
+    assert "last successful fetch (UTC): 2026-11-30T06:00:00+00:00" in season.results_freshness(
+        {"results_fetched_at_utc": "2026-11-30T06:00:00+00:00"}
+    )
+    assert "latest Wimbledon result included: 2026-11-21" in season.results_freshness(
+        {"latest_wimbledon_result_date": "2026-11-21"}
+    )

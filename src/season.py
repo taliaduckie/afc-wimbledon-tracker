@@ -97,10 +97,11 @@ def results_freshness(meta: dict | None) -> str:
         return ""
     fetched = meta.get("results_fetched_at_utc")
     latest = meta.get("latest_wimbledon_result_date")
-    if not fetched or not latest:
+    if not fetched and not latest:
         return "Results feed: freshness metadata unavailable for this snapshot."
     return (
-        f"Football-Data fetched {fetched}; latest Wimbledon result included: {latest}. "
+        f"Football-Data last successful fetch (UTC): {fetched or 'not recorded'}; "
+        f"latest Wimbledon result included: {latest or 'not recorded'}. "
         "The provider can lag the club’s results."
     )
 

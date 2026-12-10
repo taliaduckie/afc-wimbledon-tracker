@@ -104,3 +104,20 @@ def test_display_handles_empty(capsys):
     fixtures.display([])
     out = capsys.readouterr().out
     assert "No upcoming fixtures" in out
+
+
+def test_show_upcoming_separates_fetch_from_schedule(monkeypatch, capsys):
+    monkeypatch.setattr(fixtures.requests, "get", lambda url, **kwargs: _fake_get(url))
+    fixtures.show_upcoming(limit=1)
+    out = capsys.readouterr().out
+    assert "fixture fetch completed (UTC)" in out
+    assert f"Latest scheduled date shown: {FUTURE}" in out
+
+
+def test_failed_fixture_round_is_not_reported_as_fresh(monkeypatch, capsys):
+    monkeypatch.setattr(fixtures, "_last_round", lambda: 20)
+    monkeypatch.setattr(fixtures.requests, "get", lambda *args, **kwargs: FakeResp({}, status=500))
+    fixtures.show_upcoming(limit=1)
+    out = capsys.readouterr().out
+    assert "Fixture feed unavailable" in out
+    assert "fetch completed" not in out

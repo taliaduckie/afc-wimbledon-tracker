@@ -140,8 +140,8 @@ def main():
             display_records(build_opponent_records(results), top_n=args.top)
 
     elif args.action == "fixtures":
-        from src.fixtures import fetch_upcoming, display
-        display(fetch_upcoming(limit=args.limit))
+        from src.fixtures import show_upcoming
+        show_upcoming(limit=args.limit)
 
     elif args.action == "standings":
         from src.standings import load_standings, display

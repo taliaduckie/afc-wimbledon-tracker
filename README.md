@@ -82,3 +82,23 @@ afc-wimbledon-tracker/
     ├── test_summarize.py
     └── test_opponent_stats.py
 ```
+
+### Optional desktop companion
+
+**Womble Watch** is a small corner window that changes its symbol with the latest
+cached result. It starts in the upper-right, with an optional **Keep on top**
+toggle. Close the window or press Escape to quit. Nothing installs or starts on
+login.
+
+From the project root, use a local Python with Tk support
+(`python -m tkinter` should open its test window), then:
+
+```sh
+python -m src fetch
+python -m src.companion
+```
+
+The widget rereads the local cache once a minute, or on **Reload cache**. It
+does not fetch results itself, does not show live scores, and flags stale,
+older-season or unverifiable data. Run the regular tracker fetch command to
+update the cache; even after a successful fetch the provider can lag.

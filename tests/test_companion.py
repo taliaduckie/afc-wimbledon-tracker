@@ -1,0 +1,33 @@
+import json
+from datetime import datetime, timezone
+
+from src.companion import snapshot
+
+NOW = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+
+
+def test_missing_cache(tmp_path):
+    assert snapshot(tmp_path, NOW)[1] == "No cached result yet"
+
+
+def test_latest_away_result_and_stale_metadata(tmp_path):
+    (tmp_path / "results.json").write_text(json.dumps([
+        {"date": "2026-12-12", "result": "W", "away": "AFC Wimbledon",
+         "home": "Visitors", "away_score": 2, "home_score": 1},
+        {"date": "2026-12-08", "result": "L", "home": "AFC Wimbledon",
+         "away": "Others", "away_score": 2, "home_score": 1},
+    ]))
+    meta_file = tmp_path / "meta.json"
+    meta = {"season": 2026, "latest_wimbledon_result_date": "2026-12-12",
+            "results_fetched_at_utc": "2026-12-14T02:30:00+00:00"}
+    meta_file.write_text(json.dumps(meta))
+    assert snapshot(tmp_path, NOW) == (
+        "✦", "W 2–1 vs Visitors",
+        "Results through Dec 12, 2026\nRecently fetched; provider can lag",
+    )
+    meta["results_fetched_at_utc"] = "2026-12-12T18:00:00+00:00"
+    meta_file.write_text(json.dumps(meta))
+    assert "Stale cache" in snapshot(tmp_path, NOW)[2]
+    meta["latest_wimbledon_result_date"] = "2026-12-08"
+    meta_file.write_text(json.dumps(meta))
+    assert "freshness unknown" in snapshot(tmp_path, NOW)[2]

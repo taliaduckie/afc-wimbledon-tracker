@@ -212,7 +212,7 @@ df["gd"] = df["gf"] - df["ga"]
 df["points"] = df["result"].map({"W": 3, "D": 1, "L": 0})
 df["cum_pts"] = df["points"].cumsum()
 df["cum_gd"] = df["gd"].cumsum()
-df["rolling_ppg"] = df["points"].rolling(5, min_periods=1).mean() * 3
+df["rolling_ppg"] = df["points"].rolling(5, min_periods=1).mean()
 df["venue"] = df["home"].apply(lambda h: "Home" if h == TEAM else "Away")
 df["opponent"] = df.apply(lambda r: r["away"] if r["home"] == TEAM else r["home"], axis=1)
 

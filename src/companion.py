@@ -70,45 +70,58 @@ def fetch_outcome(previous, cache: Path, now: datetime, returncode: int):
 
 
 def draw_buddy(canvas, mood: str) -> None:
-    """Draw an original fan-art Womble; the result stays visible as text."""
+    """Draw a small, unofficial Haydon-inspired Womble in three moods."""
     canvas.delete("all")
-    ink, fur, tuft = "#202039", "#a77852", "#d9a479"
-    cream, blue, gold = "#f6d5a7", "#17449b", "#ffdb37"
+    ink, dark_fur, fur = "#1c2941", "#82909b", "#e7e8e1"
+    muzzle, cap, kit, gold = "#f2c975", "#329bd4", "#1266b5", "#ffdb37"
 
-    # Warm fur, a pointed snout, and an AFC Wimbledon-coloured scarf.
-    canvas.create_oval(19, 63, 63, 70, fill="#11346f", outline="")
-    canvas.create_oval(25, 40, 57, 67, fill=fur, outline=ink, width=2)
-    canvas.create_oval(25, 61, 39, 68, fill=tuft, outline=ink, width=1)
-    canvas.create_oval(44, 61, 60, 68, fill=tuft, outline=ink, width=1)
-    canvas.create_polygon(32, 48, 26, 55, 23, 63, 30, 65, 37, 53,
-                          fill=blue, outline=ink, width=1)
-    canvas.create_line(26, 59, 33, 61, fill=gold, width=2)
-    canvas.create_oval(29, 44, 58, 55, fill=blue, outline=ink, width=1)
-    canvas.create_line(34, 50, 54, 50, fill=gold, width=2, smooth=True)
+    # Shaggy collar and paws around a simple blue match shirt.
+    canvas.create_oval(20, 65, 73, 72, fill="#12366b", outline="")
+    canvas.create_polygon(33, 49, 49, 45, 63, 48, 70, 56, 65, 67,
+                          24, 67, 21, 57, fill=kit, outline=ink, width=2)
+    canvas.create_polygon(22, 55, 29, 56, 31, 64, 26, 70, 18, 66,
+                          fill=fur, outline=dark_fur, width=1, smooth=True)
+    canvas.create_polygon(63, 54, 70, 55, 73, 65, 67, 70, 61, 63,
+                          fill=fur, outline=dark_fur, width=1, smooth=True)
+    canvas.create_line(28, 62, 33, 63, fill=gold, width=2)
+    canvas.create_line(62, 63, 66, 62, fill=gold, width=2)
 
-    canvas.create_oval(14, 8, 35, 30, fill=fur, outline=ink, width=2)
-    canvas.create_oval(19, 13, 29, 23, fill="#ca9389", outline="")
-    canvas.create_polygon(18, 30, 23, 18, 31, 12, 35, 14, 43, 8, 43, 14,
-                          51, 11, 50, 16, 58, 19, 60, 27, 57, 40, 50, 47,
-                          37, 49, 26, 43, 22, 36, fill=tuft, outline=ink, width=2)
-    canvas.create_polygon(43, 25, 54, 25, 67, 30, 74, 36, 69, 42, 57, 46,
-                          43, 42, 38, 34, fill=cream, outline=ink, width=1)
-    canvas.create_oval(68, 32, 79, 41, fill=ink, outline="")
-    canvas.create_oval(70, 33, 74, 36, fill="#eae3dd", outline="")
+    # Haydon reference cues: side-swept pale fur, a long floppy ear, and
+    # a broad golden snout that tapers down, rather than a mouse muzzle.
+    canvas.create_polygon(31, 24, 42, 16, 54, 15, 61, 11, 62, 17, 69, 14,
+                          67, 21, 76, 22, 72, 28, 78, 34, 73, 36, 76, 44,
+                          70, 44, 68, 49, 62, 48, 56, 56, 47, 57, 41, 52,
+                          34, 55, 30, 49, 26, 42, fill=fur, outline=ink, width=2)
+    canvas.create_polygon(29, 41, 39, 42, 50, 45, 61, 39, 58, 50, 52, 55,
+                          42, 55, 33, 52, fill=dark_fur, outline="", smooth=True)
+    canvas.create_polygon(61, 26, 70, 25, 76, 34, 77, 42, 72, 47, 66, 46,
+                          62, 42, 61, 35, fill="#c4c7c2", outline=ink,
+                          width=1, smooth=True)
+    canvas.create_polygon(51, 21, 63, 26, 55, 37, 45, 47, 33, 53, 21, 53,
+                          15, 47, 13, 42, 18, 37, 25, 31, 34, 25,
+                          fill=muzzle, outline=ink, width=1, smooth=True)
+    canvas.create_oval(10, 38, 20, 47, fill=ink, outline="")
+    canvas.create_oval(12, 39, 15, 41, fill="#e4e7dc", outline="")
+    canvas.create_polygon(27, 20, 39, 12, 55, 6, 64, 8, 68, 15, 61, 21,
+                          50, 24, 36, 26, 19, 25, 21, 22, fill=cap,
+                          outline=ink, width=2, smooth=True)
+    canvas.create_line(23, 23, 39, 22, 54, 17, 62, 14, fill="#83c6ec",
+                       width=1, smooth=True)
 
     if mood == "✦":
-        # Eyes squeezed into a grin; a little gold spark on wins.
-        canvas.create_line(37, 28, 40, 24, 44, 28, fill=ink, width=2, smooth=True)
-        canvas.create_line(47, 38, 53, 44, 61, 39, fill=ink, width=2, smooth=True)
-        canvas.create_line(64, 8, 64, 18, fill=gold, width=2)
-        canvas.create_line(59, 13, 69, 13, fill=gold, width=2)
-    elif mood == "☂":
-        canvas.create_line(35, 24, 43, 29, fill=ink, width=2)
-        canvas.create_oval(38, 28, 42, 32, fill=ink, outline="")
-        canvas.create_line(47, 42, 53, 38, 59, 41, fill=ink, width=2, smooth=True)
+        canvas.create_line(37, 30, 41, 26, 46, 28, fill=ink, width=2, smooth=True)
+        canvas.create_line(27, 45, 33, 48, 40, 43, fill=ink, width=2, smooth=True)
+        canvas.create_line(79, 8, 79, 18, fill=gold, width=2)
+        canvas.create_line(74, 13, 84, 13, fill=gold, width=2)
     else:
-        canvas.create_oval(37, 25, 42, 31, fill=ink, outline="")
-        canvas.create_line(48, 40, 56, 40, fill=ink, width=2)
+        canvas.create_oval(36, 25, 47, 33, fill="#fffdfa", outline=ink)
+        canvas.create_oval(37, 26, 43, 32, fill=ink, outline="")
+        if mood == "☂":
+            canvas.create_line(38, 25, 46, 28, fill=ink, width=2)
+            canvas.create_line(27, 47, 33, 43, 39, 46, fill=ink, width=2, smooth=True)
+        else:
+            canvas.create_line(28, 45, 35, 46, fill=ink, width=2)
+
 
 def main() -> None:
     try:

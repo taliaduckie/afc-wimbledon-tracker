@@ -98,7 +98,9 @@ python -m src fetch
 python -m src.companion
 ```
 
-The widget rereads the local cache once a minute, or on **Reload cache**. It
-does not fetch results itself, does not show live scores, and flags stale,
-older-season or unverifiable data. Run the regular tracker fetch command to
-update the cache; even after a successful fetch the provider can lag.
+The widget rereads the local cache once a minute, or on **Reload cache**.
+**Fetch results** explicitly runs the existing tracker command in the background
+and needs the project dependencies (`python -m pip install -r requirements.txt`).
+There's no automatic network polling. On failure it keeps the last displayed
+result; **Reload cache** resumes reading files. It does not show live scores and
+flags stale, older-season or unverifiable data. Even a successful fetch can lag.

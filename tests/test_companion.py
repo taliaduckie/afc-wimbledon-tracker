@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timezone
 
-from src.companion import snapshot
+from src.companion import fetch_outcome, snapshot
 
 NOW = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
 
@@ -31,3 +31,10 @@ def test_latest_away_result_and_stale_metadata(tmp_path):
     meta["latest_wimbledon_result_date"] = "2026-12-08"
     meta_file.write_text(json.dumps(meta))
     assert "freshness unknown" in snapshot(tmp_path, NOW)[2]
+
+
+def test_failed_fetch_keeps_previous_cache_display(tmp_path):
+    previous = ("⚽", "D 1–1 vs Visitors", "Stale cache (not fetched in 24h)")
+    contents, message = fetch_outcome(previous, tmp_path, NOW, returncode=1)
+    assert contents == previous
+    assert "Fetch failed" in message

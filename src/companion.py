@@ -70,24 +70,45 @@ def fetch_outcome(previous, cache: Path, now: datetime, returncode: int):
 
 
 def draw_buddy(canvas, mood: str) -> None:
-    """Small original football character, alongside a text score."""
+    """Draw an original fan-art Womble; the result stays visible as text."""
     canvas.delete("all")
-    canvas.create_line(25, 38, 19, 49, 13, 48, fill="#ffdc37", width=3)
-    canvas.create_line(38, 38, 43, 49, 49, 48, fill="#ffdc37", width=3)
-    canvas.create_oval(13, 5, 49, 41, fill="#fff8e4", outline="#142450", width=2)
-    canvas.create_polygon(30, 6, 36, 11, 32, 17, 24, 15, 25, 9, fill="#193568")
-    canvas.create_polygon(14, 23, 19, 24, 21, 32, 17, 34, fill="#193568")
-    canvas.create_polygon(48, 22, 43, 26, 44, 34, 47, 32, fill="#193568")
-    for x in (26, 36):
-        canvas.create_oval(x-1, 20, x+2, 24, fill="#142450", outline="")
-    if mood == "✦":
-        canvas.create_arc(25, 24, 37, 34, start=180, extent=180, style="arc", outline="#142450", width=2)
-        canvas.create_text(54, 8, text="✦", fill="#ffdc37")
-    elif mood == "☂":
-        canvas.create_arc(25, 28, 37, 37, start=0, extent=180, style="arc", outline="#142450", width=2)
-    else:
-        canvas.create_line(28, 29, 34, 29, fill="#142450", width=2)
+    ink, fur, tuft = "#202039", "#a77852", "#d9a479"
+    cream, blue, gold = "#f6d5a7", "#17449b", "#ffdb37"
 
+    # Warm fur, a pointed snout, and an AFC Wimbledon-coloured scarf.
+    canvas.create_oval(19, 63, 63, 70, fill="#11346f", outline="")
+    canvas.create_oval(25, 40, 57, 67, fill=fur, outline=ink, width=2)
+    canvas.create_oval(25, 61, 39, 68, fill=tuft, outline=ink, width=1)
+    canvas.create_oval(44, 61, 60, 68, fill=tuft, outline=ink, width=1)
+    canvas.create_polygon(32, 48, 26, 55, 23, 63, 30, 65, 37, 53,
+                          fill=blue, outline=ink, width=1)
+    canvas.create_line(26, 59, 33, 61, fill=gold, width=2)
+    canvas.create_oval(29, 44, 58, 55, fill=blue, outline=ink, width=1)
+    canvas.create_line(34, 50, 54, 50, fill=gold, width=2, smooth=True)
+
+    canvas.create_oval(14, 8, 35, 30, fill=fur, outline=ink, width=2)
+    canvas.create_oval(19, 13, 29, 23, fill="#ca9389", outline="")
+    canvas.create_polygon(18, 30, 23, 18, 31, 12, 35, 14, 43, 8, 43, 14,
+                          51, 11, 50, 16, 58, 19, 60, 27, 57, 40, 50, 47,
+                          37, 49, 26, 43, 22, 36, fill=tuft, outline=ink, width=2)
+    canvas.create_polygon(43, 25, 54, 25, 67, 30, 74, 36, 69, 42, 57, 46,
+                          43, 42, 38, 34, fill=cream, outline=ink, width=1)
+    canvas.create_oval(68, 32, 79, 41, fill=ink, outline="")
+    canvas.create_oval(70, 33, 74, 36, fill="#eae3dd", outline="")
+
+    if mood == "✦":
+        # Eyes squeezed into a grin; a little gold spark on wins.
+        canvas.create_line(37, 28, 40, 24, 44, 28, fill=ink, width=2, smooth=True)
+        canvas.create_line(47, 38, 53, 44, 61, 39, fill=ink, width=2, smooth=True)
+        canvas.create_line(64, 8, 64, 18, fill=gold, width=2)
+        canvas.create_line(59, 13, 69, 13, fill=gold, width=2)
+    elif mood == "☂":
+        canvas.create_line(35, 24, 43, 29, fill=ink, width=2)
+        canvas.create_oval(38, 28, 42, 32, fill=ink, outline="")
+        canvas.create_line(47, 42, 53, 38, 59, 41, fill=ink, width=2, smooth=True)
+    else:
+        canvas.create_oval(37, 25, 42, 31, fill=ink, outline="")
+        canvas.create_line(48, 40, 56, 40, fill=ink, width=2)
 
 def main() -> None:
     try:
@@ -104,7 +125,7 @@ def main() -> None:
     root.wm_attributes("-topmost", True)
     body = tk.Frame(root, bg="#003da5", padx=12, pady=8)
     body.pack()
-    icon = tk.Canvas(body, width=62, height=52, bg="#003da5", highlightthickness=0)
+    icon = tk.Canvas(body, width=88, height=74, bg="#003da5", highlightthickness=0)
     icon.pack()
     title = tk.Label(body, text="WOMBLE WATCH", fg="#ffdc37", bg="#003da5")
     title.pack()

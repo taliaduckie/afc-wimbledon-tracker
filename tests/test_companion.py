@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timezone
 
-from src.companion import fetch_outcome, snapshot
+from src.companion import draw_buddy, fetch_outcome, snapshot
 
 NOW = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
 
@@ -38,3 +38,30 @@ def test_failed_fetch_keeps_previous_cache_display(tmp_path):
     contents, message = fetch_outcome(previous, tmp_path, NOW, returncode=1)
     assert contents == previous
     assert "Fetch failed" in message
+
+
+def test_three_womble_expressions_fit_the_canvas():
+    class CanvasRecorder:
+        def __init__(self):
+            self.calls = []
+
+        def delete(self, tag):
+            assert tag == "all"
+
+        def __getattr__(self, method):
+            assert method in {"create_line", "create_oval", "create_polygon"}
+
+            def draw(*coords, **style):
+                assert all(0 <= x <= 88 for x in coords[::2])
+                assert all(0 <= y <= 74 for y in coords[1::2])
+                self.calls.append((method, coords, tuple(sorted(style.items()))))
+
+            return draw
+
+    poses = set()
+    for mood in ("✦", "⚽", "☂"):
+        canvas = CanvasRecorder()
+        draw_buddy(canvas, mood)
+        assert len(canvas.calls) >= 13
+        poses.add(tuple(canvas.calls))
+    assert len(poses) == 3

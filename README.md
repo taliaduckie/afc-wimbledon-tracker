@@ -85,8 +85,8 @@ afc-wimbledon-tracker/
 
 ### Optional desktop companion
 
-**Womble Watch** is a small corner window that changes its symbol with the latest
-cached result. It starts in the upper-right, with an optional **Keep on top**
+**Womble Watch** is a small corner window with a scarf-wearing Womble whose
+expression changes with the latest cached result. It starts in the upper-right, with an optional **Keep on top**
 toggle. Close the window or press Escape to quit. Nothing installs or starts on
 login.
 

@@ -61,11 +61,11 @@ def snapshot(cache: Path, now: datetime) -> tuple[str, str, str]:
     return mood, score, f"{as_of}\n{freshness}"
 
 
-def fetch_outcome(previous, cache: Path, now: datetime, returncode: int):
-    """Do not rewrite displayed freshness when the CLI fails."""
-    if returncode != 0:
-        return previous, "Fetch failed. Keeping the last displayed result."
+def fetch_outcome(cache: Path, now: datetime, returncode: int):
+    """Separate the attempt status from the age of the on-disk snapshot."""
     current = snapshot(cache, now)
+    if returncode != 0:
+        return current, "Fetch failed. See the cache status above."
     return current, "Fetch finished. See the cache status above."
 
 
@@ -153,7 +153,6 @@ def main() -> None:
 
     current = snapshot(DATA_DIR, datetime.now(timezone.utc))
     process = None
-    refresh_blocked = False
     status = tk.Label(body, fg="white", bg="#003da5", wraplength=250)
 
     def render() -> None:
@@ -168,25 +167,22 @@ def main() -> None:
         render()
 
     def reload_cache() -> None:
-        nonlocal refresh_blocked
-        refresh_blocked = False
         status.configure(text="")
         refresh()
 
     def poll() -> None:
-        if process is None and not refresh_blocked:
+        if process is None:
             refresh()
         root.after(60_000, poll)
 
     def check_fetch() -> None:
-        nonlocal process, current, refresh_blocked
+        nonlocal process, current
         code = process.poll()
         if code is None:
             root.after(150, check_fetch)
             return
         process = None
-        refresh_blocked = code != 0
-        current, message = fetch_outcome(current, DATA_DIR, datetime.now(timezone.utc), code)
+        current, message = fetch_outcome(DATA_DIR, datetime.now(timezone.utc), code)
         status.configure(text=message)
         reload_button.configure(state="normal")
         fetch_button.configure(state="normal")

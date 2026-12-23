@@ -33,10 +33,28 @@ def test_latest_away_result_and_stale_metadata(tmp_path):
     assert "freshness unknown" in snapshot(tmp_path, NOW)[2]
 
 
-def test_failed_fetch_keeps_previous_cache_display(tmp_path):
-    previous = ("⚽", "D 1–1 vs Visitors", "Stale cache (not fetched in 24h)")
-    contents, message = fetch_outcome(previous, tmp_path, NOW, returncode=1)
-    assert contents == previous
+def test_failed_fetch_still_ages_last_good_cache(tmp_path):
+    (tmp_path / "results.json").write_text(json.dumps([
+        {"date": "2026-12-13", "result": "D", "home": "AFC Wimbledon",
+         "away": "Visitors", "home_score": 1, "away_score": 1},
+    ]))
+    (tmp_path / "meta.json").write_text(json.dumps({
+        "season": 2026,
+        "latest_wimbledon_result_date": "2026-12-13",
+        "results_fetched_at_utc": "2026-12-13T11:59:00+00:00",
+    }))
+    before = snapshot(tmp_path, NOW.replace(minute=0, hour=11))
+    assert "Recently fetched" in before[2]
+
+    contents, message = fetch_outcome(tmp_path, NOW, returncode=1)
+    assert contents[:2] == before[:2]
+    assert "Stale cache" in contents[2]
+    assert "Fetch failed" in message
+
+
+def test_failed_fetch_without_cache_does_not_claim_a_result(tmp_path):
+    contents, message = fetch_outcome(tmp_path, NOW, returncode=1)
+    assert contents[1] == "No cached result yet"
     assert "Fetch failed" in message
 
 

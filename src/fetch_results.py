@@ -7,6 +7,7 @@ Source: https://www.football-data.co.uk/englandm.php
 League codes: E0=PL, E1=Championship, E2=League One, E3=League Two
 """
 
+import argparse
 import csv
 import io
 import json
@@ -146,30 +147,45 @@ def fetch_matches(start_year: int | None = None, league: str = LEAGUE) -> list[d
     return [m for m in matches if m is not None]
 
 
-if __name__ == "__main__":
-    import argparse
+def fetch_dataset(start_year: int, league: str) -> tuple[list[dict], list[dict], dict]:
+    """Build a snapshot without writing to disk."""
+    rows = fetch_season_csv(start_year, league)
+    matches = [match for row in rows if (match := summarize(row)) is not None]
+    matches.sort(key=lambda match: match["date"])
+    standings = build_standings(rows)
+    meta = build_meta(standings, start_year, league, matches=matches, fetched_at=datetime.now(timezone.utc))
+    return matches, standings, meta
 
+
+def refresh_results(start_year: int, league: str) -> None:
+    """Refresh the cache only after successfully building all three views."""
+    try:
+        matches, standings, meta = fetch_dataset(start_year, league)
+        if not matches:
+            raise ValueError(f"No completed {TEAM} results found for {start_year}/{league}.")
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+        raise SystemExit(f"Results fetch failed; cache unchanged. {exc}") from exc
+
+    DATA_DIR.mkdir(exist_ok=True)
+    DATA_PATH.write_text(json.dumps(matches, indent=2), encoding="utf-8")
+    print(f"Saved {len(matches)} matches to {DATA_PATH}")
+    STANDINGS_PATH.write_text(json.dumps(standings, indent=2), encoding="utf-8")
+    print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
+    save_meta(meta)
+    print(results_freshness(meta))
+    state = "complete" if meta["complete"] else "in progress"
+    print(f"Season: {meta['league_name']} {meta['season_label']} ({state})")
+
+
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", type=int, default=current_season_start(),
                         help="Season start year, e.g. 2024 for 2024/25 (default: current season)")
     parser.add_argument("--league", default=LEAGUE,
                         help="League code: E0=PL, E1=Championship, E2=League One, E3=League Two (default: E2)")
     args = parser.parse_args()
+    refresh_results(args.season, args.league)
 
-    rows = fetch_season_csv(args.season, args.league)
 
-    matches = [summarize(r) for r in rows]
-    matches = [m for m in matches if m is not None]
-    matches.sort(key=lambda m: m["date"])
-    DATA_DIR.mkdir(exist_ok=True)
-    with open(DATA_PATH, "w") as f:
-        json.dump(matches, f, indent=2)
-    print(f"Saved {len(matches)} matches to {DATA_PATH}")
-
-    standings = build_standings(rows)
-    with open(STANDINGS_PATH, "w") as f:
-        json.dump(standings, f, indent=2)
-    print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
-    meta = build_meta(standings, args.season, args.league, matches=matches, fetched_at=datetime.now(timezone.utc))
-    save_meta(meta)
-    print(results_freshness(meta))
+if __name__ == "__main__":
+    main()

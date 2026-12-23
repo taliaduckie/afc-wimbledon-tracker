@@ -20,7 +20,6 @@ Usage:
 """
 
 import argparse
-from datetime import datetime, timezone
 from src.season import DEFAULT_LEAGUE, current_season_start
 import sys
 
@@ -64,13 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _live_dataset(season: int, league: str):
     """Fetch one season live -> (results, standings, meta)"""
-    from src.fetch_results import fetch_season_csv, summarize, build_standings
-    from src.season import build_meta
-    rows = fetch_season_csv(season, league)
-    matches = [m for m in (summarize(r) for r in rows) if m is not None]
-    matches.sort(key=lambda m: m["date"])
-    standings = build_standings(rows)
-    return matches, standings, build_meta(standings, season, league, matches=matches, fetched_at=datetime.now(timezone.utc))
+    from src.fetch_results import fetch_dataset
+
+    return fetch_dataset(season, league)
 
 
 def main():
@@ -82,26 +77,9 @@ def main():
         return
 
     if args.action == "fetch":
-        import json
-        from src.fetch_results import fetch_season_csv, summarize, build_standings, DATA_DIR, DATA_PATH, STANDINGS_PATH
-        from src.season import build_meta, results_freshness, save_meta
-        rows = fetch_season_csv(args.season, args.league)
-        matches = [summarize(r) for r in rows]
-        matches = [m for m in matches if m is not None]
-        matches.sort(key=lambda m: m["date"])
-        DATA_DIR.mkdir(exist_ok=True)
-        with open(DATA_PATH, "w") as f:
-            json.dump(matches, f, indent=2)
-        print(f"Saved {len(matches)} matches to {DATA_PATH}")
-        standings = build_standings(rows)
-        with open(STANDINGS_PATH, "w") as f:
-            json.dump(standings, f, indent=2)
-        print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
-        meta = build_meta(standings, args.season, args.league, matches=matches, fetched_at=datetime.now(timezone.utc))
-        save_meta(meta)
-        print(results_freshness(meta))
-        state = "complete" if meta["complete"] else "in progress"
-        print(f"Season: {meta['league_name']} {meta['season_label']} ({state})")
+        from src.fetch_results import refresh_results
+
+        refresh_results(args.season, args.league)
 
     elif args.action == "table":
         from src.league_table import build_table, display, form_string, load_results

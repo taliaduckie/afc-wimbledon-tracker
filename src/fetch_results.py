@@ -11,15 +11,19 @@ import argparse
 import csv
 import io
 import json
+import shutil
+from tempfile import TemporaryDirectory
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
 
 if __package__:
-    from .season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness, save_meta
+    from . import season
+    from .season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness
 else:  # Keep direct script entry points working.
-    from season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness, save_meta
+    import season
+    from season import DEFAULT_LEAGUE, REQUEST_TIMEOUT, build_meta, current_season_start, results_freshness
 
 TEAM = "AFC Wimbledon"
 LEAGUE = DEFAULT_LEAGUE
@@ -157,6 +161,46 @@ def fetch_dataset(start_year: int, league: str) -> tuple[list[dict], list[dict],
     return matches, standings, meta
 
 
+def write_snapshot(entries: dict[Path, object]) -> None:
+    """Stage all files before replacing any; restore replaced files on failure.
+
+    Each rename is atomic, but readers can still see mixed generations during
+    publication. This does not promise rollback after a process or power loss.
+    """
+    DATA_DIR.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix=".refresh-", dir=DATA_DIR) as directory:
+        staging = Path(directory)
+        pending = []
+        for index, (target, payload) in enumerate(entries.items()):
+            replacement = staging / f"{index}.new"
+            replacement.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            backup = staging / f"{index}.old"
+            try:
+                shutil.copy2(target, backup)
+            except FileNotFoundError:
+                backup = None
+            pending.append((target, replacement, backup))
+
+        installed = []
+        try:
+            for target, replacement, backup in pending:
+                replacement.replace(target)
+                installed.append((target, backup))
+        except OSError as exc:
+            restore_failures = []
+            for target, backup in reversed(installed):
+                try:
+                    if backup is None:
+                        target.unlink()
+                    else:
+                        backup.replace(target)
+                except OSError as restore_error:
+                    restore_failures.append(f"{target.name}: {restore_error}")
+            if restore_failures:
+                raise OSError(f"{exc}; rollback incomplete: {'; '.join(restore_failures)}") from exc
+            raise
+
+
 def refresh_results(start_year: int, league: str) -> None:
     """Refresh the cache only after successfully building all three views."""
     try:
@@ -166,12 +210,12 @@ def refresh_results(start_year: int, league: str) -> None:
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         raise SystemExit(f"Results fetch failed; cache unchanged. {exc}") from exc
 
-    DATA_DIR.mkdir(exist_ok=True)
-    DATA_PATH.write_text(json.dumps(matches, indent=2), encoding="utf-8")
+    try:
+        write_snapshot({DATA_PATH: matches, STANDINGS_PATH: standings, season.META_PATH: meta})
+    except OSError as exc:
+        raise SystemExit(f"Could not save results cache: {exc}") from exc
     print(f"Saved {len(matches)} matches to {DATA_PATH}")
-    STANDINGS_PATH.write_text(json.dumps(standings, indent=2), encoding="utf-8")
     print(f"Saved {len(standings)}-team standings to {STANDINGS_PATH}")
-    save_meta(meta)
     print(results_freshness(meta))
     state = "complete" if meta["complete"] else "in progress"
     print(f"Season: {meta['league_name']} {meta['season_label']} ({state})")

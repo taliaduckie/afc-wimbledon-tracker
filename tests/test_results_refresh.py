@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -67,6 +68,30 @@ def test_valid_response_writes_coherent_snapshot(refresh):
     assert len(data["standings"]) == 4
     assert data["meta"]["latest_wimbledon_result_date"] == data["results"][0]["date"]
     assert data["meta"]["results_fetched_at_utc"].endswith("+00:00")
+
+
+@pytest.mark.parametrize("old_results_exists", [False, True])
+def test_failed_publish_restores_previous_snapshot(refresh, monkeypatch, old_results_exists):
+    run, paths = refresh
+    before = {"standings": b"old standings", "meta": b"old meta"}
+    if old_results_exists:
+        before["results"] = b"old results"
+    for name, old in before.items():
+        paths[name].write_bytes(old)
+
+    replace = Path.replace
+
+    def fail_standings(source, target):
+        if target == paths["standings"] and source.suffix == ".new":
+            raise OSError("simulated standings installation failure")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_standings)
+    with pytest.raises(SystemExit, match="Could not save results cache"):
+        run(HEADER + WIMBLEDON_WIN + OTHER_WIN)
+
+    assert {name: path.read_bytes() for name, path in paths.items() if path.exists()} == before
+    assert not list(paths["meta"].parent.glob(".refresh-*"))
 
 
 def test_live_standings_can_still_read_a_division_without_wimbledon(monkeypatch):
